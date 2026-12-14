@@ -1,0 +1,46 @@
+# VPS setup: the app, the sandbox image and Caddy (automatic HTTPS).
+# Start everything:  docker compose up -d --build
+services:
+  app:
+    build: .
+    image: repopractise-app:latest
+    env_file: .env
+    environment:
+      SANDBOX: docker
+      DATA_DIR: /data
+      PORT: "8000"
+      TRUST_PROXY: "1"
+    volumes:
+      - appdata:/data
+      # The app starts one throwaway runner container per test run.
+      # Only the app (trusted code) talks to Docker; learners' code never sees this socket.
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    depends_on:
+      runner-image:
+        condition: service_completed_successfully
+
+  # Builds the sandbox image that runs learners' code (no app code, no answers inside).
+  # It just builds and exits; the app uses the image.
+  runner-image:
+    build: ./runner
+    image: repopractise-runner:latest
+    entrypoint: ["true"]
+    restart: "no"
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    env_file: .env
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    restart: unless-stopped
+    depends_on:
+      - app
+
+volumes:
+  appdata:
+  caddydata:

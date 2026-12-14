@@ -1,0 +1,66 @@
+{
+  "id": "js-notes-api",
+  "order": 3,
+  "title": "notes-api: REST API on Node http",
+  "stack": "JavaScript",
+  "framework": "Node.js http + node:test",
+  "difficulty": "Medium",
+  "time_limit_min": 60,
+  "runner": "node",
+  "setup": [
+    "Node.js 18 or newer (no npm install needed)"
+  ],
+  "run_command": "node --test",
+  "protected": [
+    "test/"
+  ],
+  "scenario": "Jotter's mobile team says the notes API misbehaves. Two of the reports are security issues. Fix the code in src/ so the tests pass. Do not change the tests. You can also run the server with npm start and call it with curl.",
+  "tickets": [
+    {
+      "id": "NA-301",
+      "title": "GET /notes/:id always returns 404",
+      "severity": "High",
+      "body": "Creating a note works and it shows up in the list, but opening it by id returns 404 every time.",
+      "tests": [
+        "GET /notes/:id returns the note"
+      ]
+    },
+    {
+      "id": "NA-302",
+      "title": "Paging returns the wrong notes",
+      "severity": "Medium",
+      "body": "GET /notes?offset=2&limit=3 returns ten notes instead of three. Without query parameters it looks fine.",
+      "tests": [
+        "second page of notes respects offset and limit"
+      ]
+    },
+    {
+      "id": "NA-303",
+      "title": "Edits don't save",
+      "severity": "High",
+      "body": "PUT /notes/:id answers 200 but the old title comes back. Only title, body and tags may change; id, owner and createdAt must stay as they were.",
+      "tests": [
+        "editing a note saves the new title"
+      ]
+    },
+    {
+      "id": "NA-304",
+      "title": "Security: users can delete other people's notes",
+      "severity": "Critical",
+      "body": "Bob deleted one of Alice's notes by guessing its id. Deleting a note that isn't yours must answer 404, the same as reading it.",
+      "tests": [
+        "users cannot delete someone else's note"
+      ]
+    },
+    {
+      "id": "NA-305",
+      "title": "Malformed JSON returns 500",
+      "severity": "Low",
+      "body": "A client bug sent half a JSON body and the API answered 500 and logged a stack trace. Bad JSON is the client's fault and must get a 400.",
+      "tests": [
+        "malformed JSON gets a 400, not a 500"
+      ]
+    }
+  ],
+  "hidden_dir": "test"
+}

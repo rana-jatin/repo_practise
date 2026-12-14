@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoPractise · repo debugging practice</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" id="brand">RepoPractise</a>
+  <span class="tag">practice for repo-debugging rounds</span>
+  <div class="spacer"></div>
+  <span id="ai-status" class="pill muted hidden">AI coach: not set up</span>
+  <button id="open-settings" class="btn hidden">AI settings</button>
+  <button id="open-account" class="btn hidden" title="Account"></button>
+  <button id="logout" class="btn hidden">Log out</button>
+</header>
+
+<main id="view"></main>
+
+<!-- AI settings -->
+<div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-card">
+    <h2 id="settings-title">AI coach settings</h2>
+    <p class="muted small">Use your own key from any provider. The key stays in this browser. With each question it goes over HTTPS to this RepoPractise server, which passes it straight to the provider you pick. The server never saves it or logs it.</p>
+    <label>Provider
+      <select id="s-provider"></select>
+    </label>
+    <label id="s-base-wrap" class="hidden">Base URL
+      <input id="s-base" type="url" placeholder="https://your-server.example.com/v1" autocomplete="off">
+    </label>
+    <label>API key <a id="s-keys-link" class="small" target="_blank" rel="noopener noreferrer" href="#">get a key</a>
+      <div class="row">
+        <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="paste your key">
+        <button id="s-show" class="btn small" type="button">Show</button>
+      </div>
+    </label>
+    <label class="check"><input id="s-remember" type="checkbox"> Remember the key in this browser (otherwise it is forgotten when you close the tab). Don't tick this on a shared computer.</label>
+    <div class="row">
+      <button id="s-load" class="btn primary" type="button">Load models</button>
+      <span id="s-msg" class="small muted"></span>
+    </div>
+    <label>Model
+      <div class="row">
+        <select id="s-model"><option value="">load models first, or type one</option></select>
+        <input id="s-model-manual" placeholder="or type a model id">
+      </div>
+    </label>
+    <div class="row end">
+      <button id="s-clear" class="btn danger-outline" type="button">Forget key</button>
+      <button id="s-close" class="btn" type="button">Cancel</button>
+      <button id="s-save" class="btn primary" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- generic dialog -->
+<div id="dialog" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card wide">
+    <div id="dialog-body"></div>
+    <div class="row end"><button id="dialog-close" class="btn">Close</button></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+{
+  "id": "js-taskflow",
+  "order": 2,
+  "title": "taskflow: background job toolkit",
+  "stack": "JavaScript",
+  "framework": "Node.js + node:test",
+  "difficulty": "Medium",
+  "time_limit_min": 60,
+  "runner": "node",
+  "setup": [
+    "Node.js 18 or newer (no npm install needed)"
+  ],
+  "run_command": "node --test",
+  "protected": [
+    "test/"
+  ],
+  "scenario": "The Uptick metrics worker uses this small toolkit for retries, a job queue, a cache and latency reports. On-call has filed five issues this week. Fix the source in src/ so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "TF-201",
+      "title": "p50 and p95 latency numbers are wrong",
+      "severity": "High",
+      "body": "Dashboards show a p50 of 1500 ms when most requests take under 100 ms. It looks right only when every value has the same number of digits.",
+      "tests": [
+        "p50 latency is correct when values have different digit counts",
+        "summary reports p95 and max"
+      ]
+    },
+    {
+      "id": "TF-202",
+      "title": "Flaky jobs are never retried",
+      "severity": "High",
+      "body": "Jobs that fail once with ECONNRESET should be retried with backoff, but they fail on the first error. retry() works for functions that throw synchronously.",
+      "tests": [
+        "retries a flaky async job until it succeeds"
+      ]
+    },
+    {
+      "id": "TF-203",
+      "title": "Queue freezes after one job fails",
+      "severity": "High",
+      "body": "After any job rejects, the queue never starts another job and never emits 'idle'. A failed job must free its slot.",
+      "tests": [
+        "queue keeps processing after a job fails"
+      ]
+    },
+    {
+      "id": "TF-204",
+      "title": "Hot cache keys get evicted first",
+      "severity": "Medium",
+      "body": "The LRU cache evicts keys that are read constantly. Reading a key with get() must count as using it.",
+      "tests": [
+        "reading a key keeps it from being evicted"
+      ]
+    },
+    {
+      "id": "TF-205",
+      "title": "Monthly report shows '2026-0' and months out of order",
+      "severity": "Low",
+      "body": "January is labelled 2026-0, December 2026-11, and October sorts before September. Keys must be YYYY-MM and the report chronological.",
+      "tests": [
+        "monthKey uses calendar months",
+        "monthly report is in chronological order"
+      ]
+    }
+  ],
+  "hidden_dir": "test"
+}

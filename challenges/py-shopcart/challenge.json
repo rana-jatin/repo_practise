@@ -1,0 +1,67 @@
+{
+  "id": "py-shopcart",
+  "order": 1,
+  "title": "shopcart: checkout pricing engine",
+  "stack": "Python",
+  "framework": "Python + pytest",
+  "difficulty": "Easy",
+  "time_limit_min": 45,
+  "runner": "pytest",
+  "setup": [
+    "python -m pip install pytest"
+  ],
+  "run_command": "python -m pytest -q",
+  "protected": [
+    "tests/"
+  ],
+  "scenario": "You joined the checkout team at KiranaKart. The pricing library behind the cart has a pile of bug reports from support and finance. Fix the library code so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "SC-101",
+      "title": "Customers see items from someone else's cart",
+      "severity": "High",
+      "body": "Ravi opened the app and his brand-new cart already held Asha's rice. It only happens after the first cart of the day has been used. Every new Cart must start empty and never share items with another cart.",
+      "tests": [
+        "test_new_carts_are_independent"
+      ]
+    },
+    {
+      "id": "SC-102",
+      "title": "Clearing a category leaves items behind",
+      "severity": "Medium",
+      "body": "Customers tap 'Remove all personal-care items' and one item survives. Removing a category must remove every item in it and keep everything else.",
+      "tests": [
+        "test_remove_category_removes_every_item"
+      ]
+    },
+    {
+      "id": "SC-103",
+      "title": "Invoice amounts are off by one paisa",
+      "severity": "Medium",
+      "body": "Finance found tax lines like 9.40 where the printed rule (round half-up to the paisa) gives 9.41. Some amounts also print as 7.0 instead of 7.00. All money must have exactly two decimals and round half-up.",
+      "tests": [
+        "test_tax_rounds_half_up_to_the_paisa",
+        "test_to_money_keeps_two_places"
+      ]
+    },
+    {
+      "id": "SC-104",
+      "title": "Coupons are rejected on their last valid day",
+      "severity": "Medium",
+      "body": "WEEKEND20 says 'valid till 14 Dec'. On 14 Dec checkout says it expired. A coupon can be used up to and including its expires_on date.",
+      "tests": [
+        "test_coupon_still_valid_on_its_last_day"
+      ]
+    },
+    {
+      "id": "SC-105",
+      "title": "Catalog page 1 is missing the first products",
+      "severity": "Low",
+      "body": "The first 10 products never show up in the listing; page 1 starts at product 11. Pages are numbered from 1.",
+      "tests": [
+        "test_first_page_starts_with_first_product"
+      ]
+    }
+  ],
+  "hidden_dir": "tests"
+}

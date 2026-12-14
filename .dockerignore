@@ -1,0 +1,9 @@
+data/
+workspace/
+**/__pycache__/
+*.pyc
+.git/
+*.zip
+.env
+runner/
+deploy/

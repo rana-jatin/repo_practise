@@ -1,0 +1,9 @@
+# Caddy gets and renews the HTTPS certificate by itself.
+# SITE_ADDRESS comes from .env, for example repopractise.203-0-113-10.sslip.io
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:8000
+	request_body {
+		max_size 2MB
+	}
+}
