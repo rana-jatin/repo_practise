@@ -4,6 +4,15 @@
   "title": "shopcart: checkout pricing engine",
   "stack": "Python",
   "framework": "Python + pytest",
+  "language": "Python",
+  "track": "Backend",
+  "summary": "A checkout pricing library with money rounding, coupons and paging bugs.",
+  "skills": [
+    "mutable defaults",
+    "Decimal rounding",
+    "date boundaries",
+    "pagination"
+  ],
   "difficulty": "Easy",
   "time_limit_min": 45,
   "runner": "pytest",

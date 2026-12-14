@@ -1,0 +1,80 @@
+{
+  "id": "py-async-pricewatch",
+  "order": 8,
+  "title": "pricewatch: asyncio price tracker",
+  "stack": "Python",
+  "framework": "Python asyncio + pytest",
+  "language": "Python",
+  "track": "Async",
+  "summary": "An asyncio price-tracking worker with await, gather, semaphore, retry and ordering bugs.",
+  "skills": [
+    "missing await",
+    "asyncio.gather",
+    "Semaphore limits",
+    "retry with backoff",
+    "as_completed ordering"
+  ],
+  "difficulty": "Hard",
+  "time_limit_min": 65,
+  "runner": "pytest",
+  "setup": [
+    "python -m pip install pytest"
+  ],
+  "run_command": "python -m pytest -q",
+  "protected": [
+    "tests/"
+  ],
+  "scenario": "You joined the data team at DealDekho, an Indian price-comparison app. The asyncio worker that polls partner sellers for prices and sends price-drop alerts has a stack of reports from ops and users. Fix the code in pricewatch/ so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "PW-101",
+      "title": "Push price-drop alerts never arrive",
+      "severity": "High",
+      "body": "Kabir set a push alert for the 65W GaN Charger at ₹899. The price hit ₹899 and SMS and email subscribers were notified, but no push user got anything, and the dispatch report does not even list the push alerts as sent. The worker log shows a RuntimeWarning from alerts.py on every run.",
+      "tests": [
+        "test_push_alert_reaches_user",
+        "test_mixed_channels_all_delivered"
+      ]
+    },
+    {
+      "id": "PW-102",
+      "title": "One seller outage wipes out every price for the product",
+      "severity": "High",
+      "body": "MegaMart delisted the Nimbus 5G Phone this morning. Since then the phone shows no prices at all, even though ShopKart and BazaarOne still sell it, and the refresh job crashes with 'MegaMart: sku DD-PHN-01 not listed'. A seller that fails should be skipped and listed under failures; the other sellers' offers must still come through.",
+      "tests": [
+        "test_one_seller_down_does_not_drop_other_offers",
+        "test_failed_seller_is_listed_in_failures"
+      ]
+    },
+    {
+      "id": "PW-103",
+      "title": "Sellers are rate-limiting us: concurrency cap ignored",
+      "severity": "High",
+      "body": "The worker is configured with max_concurrency=3, but BazaarOne's dashboard shows 8 requests from our API key at the same instant and they started returning HTTP 429. One worker must never have more than max_concurrency seller requests in flight.",
+      "tests": [
+        "test_concurrent_requests_stay_within_limit"
+      ]
+    },
+    {
+      "id": "PW-104",
+      "title": "Flaky sellers marked unavailable too early",
+      "severity": "Medium",
+      "body": "Config says max_retries=2. BazaarOne answered 503, then 429, then a valid price, yet we marked it unavailable: the access log shows only 2 calls instead of 3, and only one backoff wait (0.1s) instead of 0.1s then 0.2s.",
+      "tests": [
+        "test_flaky_seller_recovers_within_retry_budget",
+        "test_backoff_delays_double_each_retry"
+      ]
+    },
+    {
+      "id": "PW-105",
+      "title": "Products show each other's prices",
+      "severity": "High",
+      "body": "After a refresh the Nimbus 5G Phone was listed at ₹899 (the charger's price) and the charger at ₹3,099. Asha got an SMS saying the phone dropped below her ₹15,000 target. It only happens when several products are refreshed together and their seller APIs answer at different speeds.",
+      "tests": [
+        "test_refresh_keeps_each_price_with_its_product",
+        "test_alert_uses_the_right_products_price"
+      ]
+    }
+  ],
+  "hidden_dir": "tests"
+}

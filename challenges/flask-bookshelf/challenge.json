@@ -1,0 +1,77 @@
+{
+  "id": "flask-bookshelf",
+  "order": 7,
+  "title": "bookshelf: Flask library API",
+  "stack": "Flask",
+  "framework": "Flask + pytest",
+  "language": "Python",
+  "track": "Backend",
+  "summary": "A Flask library-lending API with auth, PATCH, search, paging and fine bugs.",
+  "skills": [
+    "Flask blueprints",
+    "authorization (IDOR)",
+    "partial updates",
+    "query-string parsing",
+    "date arithmetic"
+  ],
+  "difficulty": "Medium",
+  "time_limit_min": 55,
+  "runner": "pytest",
+  "setup": [
+    "python -m pip install flask pytest"
+  ],
+  "run_command": "python -m pytest -q",
+  "protected": [
+    "tests/"
+  ],
+  "scenario": "You joined the ShelfSpace team, which runs the lending API for a campus central library and its mobile app. Librarians and the mobile team have filed bug reports against the Flask service. Fix the code so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "BK-101",
+      "title": "Students can return books borrowed by someone else",
+      "severity": "High",
+      "body": "Arjun (member 3) borrowed The C Programming Language. Riya, logged in with her own token, called POST /api/members/3/loans/<Arjun's loan id>/return from a modified app and got 200 OK; the loan was closed and the book went back on the shelf while Arjun still had it. Only the member who holds the loan, or a librarian, may return it. Anyone else must get 403 and the loan must stay open.",
+      "tests": [
+        "test_member_cannot_return_someone_elses_loan"
+      ]
+    },
+    {
+      "id": "BK-102",
+      "title": "Overdue fines are one day too high",
+      "severity": "High",
+      "body": "Riya borrowed Signals and Systems on 1 Dec (due 15 Dec) and returned it on 15 Dec. The desk charged her Rs 5. Arjun returned a book due 15 Dec on 18 Dec and was charged Rs 20, which also shows in GET /api/members/me as fines_due 20. Library policy: no fine on or before the due date, then Rs 5 for each day after it (Arjun owes Rs 15), capped at Rs 200 per loan.",
+      "tests": [
+        "test_return_on_due_date_has_no_fine",
+        "test_late_return_fine_counts_days_after_due_date"
+      ]
+    },
+    {
+      "id": "BK-103",
+      "title": "Updating stock wipes the book's details",
+      "severity": "High",
+      "body": "Meera (librarian) sent PATCH /api/books/1 with {\"copies\": 6} after new copies arrived. The response says copies 6, but title, author, year and ISBN are now null, and GET /api/books/1 shows the same. A PATCH must change only the fields that were sent.",
+      "tests": [
+        "test_patch_copies_keeps_other_fields"
+      ]
+    },
+    {
+      "id": "BK-104",
+      "title": "Search can't find books by a word in the middle of the title",
+      "severity": "Medium",
+      "body": "Students searching GET /api/books?q=concepts get an empty list, although the library has Operating System Concepts and Database System Concepts. q=Digital finds Digital Design, so search only seems to work for the first word. Search should match the term anywhere in the title or author, ignoring case.",
+      "tests": [
+        "test_search_matches_words_inside_title"
+      ]
+    },
+    {
+      "id": "BK-105",
+      "title": "Catalogue breaks when the app loads the next page",
+      "severity": "Medium",
+      "body": "The mobile team reports infinite scroll stops after the first screen. GET /api/books?per_page=4 works, but GET /api/books?page=2&per_page=4 returns 500 {\"error\": \"internal_error\"}. It should return books 5-8 with \"page\": 2. Invalid pages such as page=0 or page=abc should get a JSON 400, not a 500.",
+      "tests": [
+        "test_second_page_of_books"
+      ]
+    }
+  ],
+  "hidden_dir": "tests"
+}

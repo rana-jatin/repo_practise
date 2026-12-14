@@ -4,6 +4,15 @@
   "title": "eventhub: Django event booking API",
   "stack": "Django",
   "framework": "Django + unittest",
+  "language": "Python",
+  "track": "Backend",
+  "summary": "A Django event-booking API with ORM, URL routing and permission bugs.",
+  "skills": [
+    "Django ORM",
+    "URL routing",
+    "permissions",
+    "transactions"
+  ],
   "difficulty": "Hard",
   "time_limit_min": 75,
   "runner": "django",

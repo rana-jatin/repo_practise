@@ -1,0 +1,81 @@
+{
+  "id": "js-cartui-store",
+  "order": 10,
+  "title": "cartui: frontend state and UI logic",
+  "stack": "JavaScript",
+  "framework": "Vanilla JS + node:test",
+  "language": "JavaScript",
+  "track": "Frontend",
+  "summary": "Food-delivery UI logic: store, selectors, debounce, event bus and formatters misbehave.",
+  "skills": [
+    "immutable state",
+    "memoised selectors",
+    "debounce",
+    "pub-sub",
+    "URL query strings"
+  ],
+  "difficulty": "Easy",
+  "time_limit_min": 45,
+  "runner": "node",
+  "setup": [
+    "Node.js 18 or newer (no npm install needed)"
+  ],
+  "run_command": "node --test",
+  "protected": [
+    "test/"
+  ],
+  "scenario": "TiffinTap's web ordering app keeps all its state and UI logic in cartui, a framework-free ES-module layer that the React views call. QA and the product team filed five bugs from the app screens before Friday's release. Fix the code in src/ so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "CU-101",
+      "title": "Cart total doesn't change when you tap + on a dish already in the cart",
+      "severity": "High",
+      "body": "On the Punjab Grill menu, add Paneer Tikka (₹240), then tap + on it again. The cart line now says qty 2, but the header badge still shows 1 item and the bill card still says ₹240.00 instead of ₹480.00. Adding a different dish updates everything. Undo also shows the new quantity in the 'before' state.",
+      "tests": [
+        "adding the same dish again updates the bill total",
+        "adding the same dish again does not change the previous state snapshot"
+      ]
+    },
+    {
+      "id": "CU-102",
+      "title": "Search box fires a request for every keystroke, some with q=undefined",
+      "severity": "High",
+      "body": "Typing 'biryani' quickly into 'Search dishes or restaurants' should send one search after I stop typing. The network tab shows five requests: 'biry', 'birya', 'biryani' and then two more with q=undefined. The results list flickers and briefly shows 'No dishes found'. The delivery-note autosave has the same problem.",
+      "tests": [
+        "search box sends one request after the user stops typing",
+        "debounce calls the function once with the latest arguments"
+      ]
+    },
+    {
+      "id": "CU-103",
+      "title": "First order of a session doesn't clear the cart",
+      "severity": "Medium",
+      "body": "After placing the first order (TT-5531), the 'Order placed' toast shows, but the cart still has the old items (the analytics event does fire). From the second order onwards the cart clears fine. Only happens on the first order after opening the app.",
+      "tests": [
+        "a once() listener does not stop the next listener from running",
+        "the second order still clears the cart but shows no extra toast"
+      ]
+    },
+    {
+      "id": "CU-104",
+      "title": "Shared restaurant links lose the 'Free delivery' and 'Veg: off' filters",
+      "severity": "Medium",
+      "body": "Pick cuisine Biryani and turn on 'Free delivery' (max delivery fee ₹0), then copy the page link. The link is /restaurants?cuisine=Biryani and opening it shows restaurants with delivery fees. Same with an explicit 'Veg only: off' toggle, which disappears from the URL. Other filters like cuisine and sort survive.",
+      "tests": [
+        "free delivery filter (0) is kept in the URL",
+        "veg=false survives a round trip through the URL"
+      ]
+    },
+    {
+      "id": "CU-105",
+      "title": "Order history says '1 days ago' and tracking says 'Arriving in 1 minutes'",
+      "severity": "Low",
+      "body": "Order history shows '1 hours ago' and '1 days ago', and the live tracking banner says 'Arriving in 1 minutes'. Larger numbers like '5 minutes ago' and '3 hours ago' look right.",
+      "tests": [
+        "relative time uses singular units",
+        "delivery ETA says in 1 minute"
+      ]
+    }
+  ],
+  "hidden_dir": "test"
+}

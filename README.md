@@ -1,8 +1,9 @@
 # RepoPractise (hosted)
 
 The multi-user, online version of RepoPractise: practise the repo-debugging round from placement drives in a browser.
-Four buggy codebases (Python, two Node.js, Django), each with five bug tickets, visible tests and hidden checks,
-plus an optional AI coach that gives hints only, using each learner's own API key.
+Ten buggy codebases across Python, JavaScript and TypeScript (Django, Flask, SQLite, asyncio, algorithms, Node APIs, frontend state logic),
+each with five bug tickets, visible tests and hidden checks. Learners filter by language, track and difficulty. There is
+also an optional AI coach that gives hints only, using each learner's own API key.
 
 What's new compared with the local version:
 
@@ -24,7 +25,7 @@ docker compose up -d --build
 ## Try it locally
 
 ```bash
-python -m pip install pytest django
+python -m pip install pytest django flask
 RP_DEV=1 python serve.py   # http://127.0.0.1:8000, no sandbox, for your own use only
 ```
 
@@ -32,7 +33,7 @@ RP_DEV=1 python serve.py   # http://127.0.0.1:8000, no sandbox, for your own use
 
 ```
 app/            web server, accounts, sandbox, grading, AI coach, web pages
-challenges/     the four buggy codebases and their visible tests
+challenges/     the buggy codebases and their visible tests
 app/vault/      answers and hidden checks (server only)
 runner/         the sandbox image (Python, pytest, Django, Node; no app code)
 deploy/         Caddy config for automatic HTTPS

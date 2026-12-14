@@ -1,0 +1,76 @@
+{
+  "id": "py-sql-ledger",
+  "order": 6,
+  "title": "ledger: SQLite expense reports",
+  "stack": "Python",
+  "framework": "Python + SQLite",
+  "language": "Python",
+  "track": "Data & SQL",
+  "summary": "Raw-SQL expense reporting on SQLite with join, division, date-range and injection bugs.",
+  "skills": [
+    "LEFT JOIN",
+    "integer division",
+    "date ranges",
+    "SQL parameters",
+    "transactions"
+  ],
+  "difficulty": "Medium",
+  "time_limit_min": 50,
+  "runner": "pytest",
+  "setup": [
+    "python -m pip install pytest"
+  ],
+  "run_command": "python -m pytest -q",
+  "protected": [
+    "tests/"
+  ],
+  "scenario": "You joined the reporting team at SplitKaro, whose 'SplitKaro for Teams' app lets companies track shared team expenses. Finance and support have filed tickets against the SQLite reporting backend: missing rows, averages that don't reconcile, a search that crashes and an import that half-saves. Fix the code in ledger/ so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "LG-101",
+      "title": "Monthly category report hides categories with no spend",
+      "severity": "Medium",
+      "body": "Finance's November report lists only Meals, Software and Travel. Office Supplies (budgeted, but nothing bought in November) and Training (nothing yet) are missing, so the CFO thought the categories had been deleted. The report must list every category, with 0 expenses and ₹0.00 where nothing was spent.",
+      "tests": [
+        "test_monthly_report_lists_every_category"
+      ]
+    },
+    {
+      "id": "LG-102",
+      "title": "Category averages don't reconcile with totals",
+      "severity": "Medium",
+      "body": "November category stats show Software: 3 expenses, total 1,99,901 paise (₹1,999.01), average 66,633 paise. 66,633 x 3 = 1,99,899, so the reconciliation sheet is off by 2 paise. The average should be 66,633.67 paise (₹666.34), kept to 2 decimal places of a paisa.",
+      "tests": [
+        "test_category_average_keeps_paise_fraction"
+      ]
+    },
+    {
+      "id": "LG-103",
+      "title": "Member statement misses expenses on the last day",
+      "severity": "High",
+      "body": "Ananya Iyer's statement for 1 Nov to 30 Nov shows 2 expenses totalling ₹630.00. Her expense list in the app shows 3 expenses totalling ₹1,880.00. The missing one is an Uber India ride of ₹1,250.00 on 30 Nov at 21:10. Both the start and the end day of a statement are included, the whole day.",
+      "tests": [
+        "test_statement_includes_last_day_evening"
+      ]
+    },
+    {
+      "id": "LG-104",
+      "title": "Payee search crashes for O'Brien Caterers",
+      "severity": "High",
+      "body": "Support searched for the payee \"O'Brien\" to find a ₹3,600.00 catering bill and the search returned a 500 error. Searches for other payees like \"uber\" work. Security also asked us to make sure no search text can change what the query does.",
+      "tests": [
+        "test_search_payee_with_apostrophe"
+      ]
+    },
+    {
+      "id": "LG-105",
+      "title": "Failed CSV import still saves the first rows",
+      "severity": "High",
+      "body": "Finance uploaded the 4-row Pune offsite CSV. Row 3 had an amount of 0 and the import was rejected with 'row 3: ...', but rows 1 and 2 (Shivneri Bus ₹650, Vaishali ₹1,240.50) were saved anyway. After fixing row 3 and re-uploading, those two expenses were in the ledger twice. An import must save every row or none.",
+      "tests": [
+        "test_failed_import_saves_nothing"
+      ]
+    }
+  ],
+  "hidden_dir": "tests"
+}

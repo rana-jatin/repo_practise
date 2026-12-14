@@ -1,68 +1,84 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
 <title>RepoPractise · repo debugging practice</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d5efc'/%3E%3Cpath d='M11 10l-5 6 5 6M21 10l5 6-5 6M18 8l-4 16' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#/" id="brand">RepoPractise</a>
-  <span class="tag">practice for repo-debugging rounds</span>
-  <div class="spacer"></div>
-  <span id="ai-status" class="pill muted hidden">AI coach: not set up</span>
-  <button id="open-settings" class="btn hidden">AI settings</button>
-  <button id="open-account" class="btn hidden" title="Account"></button>
-  <button id="logout" class="btn hidden">Log out</button>
+<a class="skip-link" href="#view">Skip to content</a>
+<header class="topbar" id="topbar">
+  <a class="brand" href="#/" id="brand" aria-label="RepoPractise home">
+    <span class="brand-mark" aria-hidden="true"></span><span class="brand-name">RepoPractise</span>
+  </a>
+  <div class="topbar-slot" id="topbar-slot"></div>
+  <div class="topbar-right" id="topbar-right">
+    <button id="ai-status" class="ai-pill hidden" type="button" title="AI coach settings"></button>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch to light theme" title="Switch theme"></button>
+    <div class="menu-wrap hidden" id="account-wrap">
+      <button id="open-account" class="avatar-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"></button>
+    </div>
+  </div>
 </header>
 
-<main id="view"></main>
+<main id="view" tabindex="-1"></main>
 
 <!-- AI settings -->
-<div id="settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-  <div class="modal-card">
-    <h2 id="settings-title">AI coach settings</h2>
-    <p class="muted small">Use your own key from any provider. The key stays in this browser. With each question it goes over HTTPS to this RepoPractise server, which passes it straight to the provider you pick. The server never saves it or logs it.</p>
-    <label>Provider
-      <select id="s-provider"></select>
-    </label>
-    <label id="s-base-wrap" class="hidden">Base URL
-      <input id="s-base" type="url" placeholder="https://your-server.example.com/v1" autocomplete="off">
-    </label>
-    <label>API key <a id="s-keys-link" class="small" target="_blank" rel="noopener noreferrer" href="#">get a key</a>
-      <div class="row">
-        <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="paste your key">
-        <button id="s-show" class="btn small" type="button">Show</button>
+<dialog id="settings" class="modal" aria-labelledby="settings-title">
+  <form method="dialog" class="modal-card" id="settings-form">
+    <div class="modal-head">
+      <div>
+        <h2 id="settings-title">AI coach settings</h2>
+        <p class="muted small">Bring your own key from any provider. The coach only gives hints, never the fix.</p>
       </div>
-    </label>
-    <label class="check"><input id="s-remember" type="checkbox"> Remember the key in this browser (otherwise it is forgotten when you close the tab). Don't tick this on a shared computer.</label>
-    <div class="row">
-      <button id="s-load" class="btn primary" type="button">Load models</button>
-      <span id="s-msg" class="small muted"></span>
+      <button class="icon-btn" type="button" id="s-x" aria-label="Close settings"></button>
     </div>
-    <label>Model
-      <div class="row">
-        <select id="s-model"><option value="">load models first, or type one</option></select>
-        <input id="s-model-manual" placeholder="or type a model id">
+    <div class="modal-body">
+      <div class="info-note small">The key stays in this browser. With each question it goes over HTTPS to this server, which passes it straight to the provider you pick. The server never saves or logs it.</div>
+      <div class="field">
+        <label for="s-provider">Provider</label>
+        <select id="s-provider"></select>
       </div>
-    </label>
-    <div class="row end">
-      <button id="s-clear" class="btn danger-outline" type="button">Forget key</button>
-      <button id="s-close" class="btn" type="button">Cancel</button>
+      <div class="field hidden" id="s-base-wrap">
+        <label for="s-base">Base URL</label>
+        <input id="s-base" type="url" placeholder="https://your-server.example.com/v1" autocomplete="off">
+      </div>
+      <div class="field">
+        <div class="label-row"><label for="s-key">API key</label><a id="s-keys-link" class="small" target="_blank" rel="noopener noreferrer" href="#">Get a key ↗</a></div>
+        <div class="input-group">
+          <input id="s-key" type="password" autocomplete="off" spellcheck="false" placeholder="paste your key">
+          <button id="s-show" class="btn ghost small" type="button" aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <label class="check"><input id="s-remember" type="checkbox"> <span>Remember the key in this browser. Otherwise it is forgotten when you close the tab. <b>Don't tick this on a shared computer.</b></span></label>
+      <div class="field">
+        <label for="s-model">Model</label>
+        <div class="model-row">
+          <button id="s-load" class="btn secondary" type="button">Load models</button>
+          <select id="s-model" aria-label="Model from the list"><option value="">load models first, or type one</option></select>
+        </div>
+        <input id="s-model-manual" placeholder="or type a model id" aria-label="Model id (typed)" autocomplete="off" spellcheck="false">
+        <div id="s-msg" class="field-msg" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="s-clear" class="btn danger-ghost" type="button">Forget key</button>
+      <span class="spacer"></span>
+      <button id="s-close" class="btn ghost" type="button">Cancel</button>
       <button id="s-save" class="btn primary" type="button">Save</button>
     </div>
-  </div>
-</div>
+  </form>
+</dialog>
 
-<!-- generic dialog -->
-<div id="dialog" class="modal hidden" role="dialog" aria-modal="true">
-  <div class="modal-card wide">
-    <div id="dialog-body"></div>
-    <div class="row end"><button id="dialog-close" class="btn">Close</button></div>
-  </div>
-</div>
+<div id="toasts" class="toasts" role="region" aria-label="Notifications" aria-live="polite"></div>
 
+<script src="/static/highlight.js"></script>
+<script src="/static/ui.js"></script>
+<script src="/static/workspace.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

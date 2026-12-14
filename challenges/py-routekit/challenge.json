@@ -1,0 +1,81 @@
+{
+  "id": "py-routekit",
+  "order": 5,
+  "title": "routekit: algorithms behind a delivery app",
+  "stack": "Python",
+  "framework": "Python + pytest",
+  "language": "Python",
+  "track": "Algorithms",
+  "summary": "Delivery-app algorithms: Dijkstra, LRU cache, binary search, interval merge, trie.",
+  "skills": [
+    "Dijkstra",
+    "LRU cache",
+    "binary search",
+    "interval merging",
+    "trie"
+  ],
+  "difficulty": "Easy",
+  "time_limit_min": 40,
+  "runner": "pytest",
+  "setup": [
+    "python -m pip install pytest"
+  ],
+  "run_command": "python -m pytest -q",
+  "protected": [
+    "tests/"
+  ],
+  "scenario": "You joined the dispatch team at ZipDrop, a 10-minute grocery delivery app in Noida. Riders, ops and support have filed reports against routekit, the algorithms library behind routing, slots and autocomplete. Fix the library code so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "RK-101",
+      "title": "Rider sent the long way via Sector 18",
+      "severity": "High",
+      "body": "Rider Aman was routed from the Sector 63 hub to Sector 50 via Sector 18: 9 km. The road via Sector 62 and Sector 52 is 5 km, and the map app shows it too. Riders are getting routes about 4 km longer than needed. The router must return the shortest route by distance.",
+      "tests": [
+        "test_route_takes_shortest_distance",
+        "test_route_stops_avoid_the_detour"
+      ]
+    },
+    {
+      "id": "RK-102",
+      "title": "Geocoding bill keeps growing for the hub address",
+      "severity": "Medium",
+      "body": "Finance says we pay the geocoding API for 'ZipDrop Hub, Sector 63' again and again, although it is looked up on almost every order. With a 3-entry cache, looking up the hub, then six customer flats with a hub lookup after each, costs 9 API calls instead of 7. An address that is read often should stay in the cache; the one used longest ago should be dropped.",
+      "tests": [
+        "test_lru_get_marks_key_as_recent",
+        "test_geocode_cache_keeps_the_hot_address"
+      ]
+    },
+    {
+      "id": "RK-103",
+      "title": "Can't book the 9 PM slot",
+      "severity": "High",
+      "body": "Support ticket: a customer picked the 21:00-22:00 slot, the last one of the day, and checkout said 'no slot starts at 1260'. The 15:00 slot books fine. Every slot shown on the day's list must be bookable.",
+      "tests": [
+        "test_find_slot_for_last_slot_of_the_day",
+        "test_book_last_slot_of_the_day"
+      ]
+    },
+    {
+      "id": "RK-104",
+      "title": "Back-to-back availability shown as two windows",
+      "severity": "Medium",
+      "body": "A customer said they are home 09:00-10:00 and 10:00-11:00. Ops sees two separate windows instead of 09:00-11:00, and an order planned for 09:30-10:30 is rejected as 'outside the customer's window'. Windows that meet end-to-start leave no gap and must be treated as one.",
+      "tests": [
+        "test_merge_touching_windows",
+        "test_order_fits_across_back_to_back_windows"
+      ]
+    },
+    {
+      "id": "RK-105",
+      "title": "Autocomplete hides 'Sector 18 Market Road'",
+      "severity": "Low",
+      "body": "Typing 'Sector 1' only suggests 'Sector 18'. 'Sector 18 Market Road' is saved and popular but never appears, and the 'N matches' counter under the box is too low. Any saved address that starts with what was typed should be suggested and counted.",
+      "tests": [
+        "test_suggest_includes_longer_addresses",
+        "test_count_with_prefix_counts_every_match"
+      ]
+    }
+  ],
+  "hidden_dir": "tests"
+}

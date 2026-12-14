@@ -4,6 +4,15 @@
   "title": "notes-api: REST API on Node http",
   "stack": "JavaScript",
   "framework": "Node.js http + node:test",
+  "language": "JavaScript",
+  "track": "Backend",
+  "summary": "A REST API on plain Node http with routing, paging and two security bugs.",
+  "skills": [
+    "HTTP routing",
+    "auth checks",
+    "input validation",
+    "pagination"
+  ],
   "difficulty": "Medium",
   "time_limit_min": 60,
   "runner": "node",

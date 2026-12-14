@@ -138,7 +138,7 @@ If the logs say the app refused to start, read the line under it. It names the m
 Needs Python 3.10+, and Node 18+ for the JS challenges.
 
 ```bash
-python -m pip install pytest django
+python -m pip install pytest django flask
 RP_DEV=1 python serve.py            # Windows PowerShell: $env:RP_DEV=1; python serve.py
 ```
 
@@ -159,7 +159,7 @@ Open http://127.0.0.1:8000. Dev mode runs code without a sandbox, so only use it
 
 Tested here:
 
-- All four challenges end to end (sign-up, start, edit, run, submit), with a perfect score after the fixes and the hidden checks working.
+- All ten challenges end to end (also in a Render-like container: SANDBOX=uidpool, 512 MB) (sign-up, start, edit, run, submit), with a perfect score after the fixes and the hidden checks working.
 - Separation between two users, tampered tests, path tricks, cross-site requests, logout.
 - Hostile code in the Docker sandbox: no internet or DNS, can't find the answers or the database, can't write outside its folder, and a fork bomb, memory hog, infinite loop and output flood were all stopped without hurting the server.
 - The full Docker Compose stack behind Caddy (on plain HTTP).

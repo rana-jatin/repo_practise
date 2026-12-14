@@ -1,0 +1,81 @@
+{
+  "id": "ts-stockroom",
+  "order": 9,
+  "title": "stockroom: TypeScript inventory service",
+  "stack": "TypeScript",
+  "framework": "TypeScript + node:test",
+  "language": "TypeScript",
+  "track": "Backend",
+  "summary": "A tea brand's stock service: zero counts, sorting, money, dates and types go wrong.",
+  "skills": [
+    "|| vs ??",
+    "numeric sort",
+    "integer money",
+    "Date mutation",
+    "type assertions"
+  ],
+  "difficulty": "Medium",
+  "time_limit_min": 55,
+  "runner": "node",
+  "setup": [
+    "Node.js 22.18 or newer (runs TypeScript directly, no npm install needed)"
+  ],
+  "run_command": "node --test",
+  "protected": [
+    "test/"
+  ],
+  "scenario": "Kesar Leaf Teas, a Bengaluru D2C tea brand, runs its three warehouses on stockroom, a small TypeScript service for stock levels, checkout holds, pricing, reorders and finance reports. After the December sale, warehouse ops, finance and support filed five tickets. Fix the code in src/ so the tests pass. Do not change the tests.",
+  "tickets": [
+    {
+      "id": "ST-101",
+      "title": "Shelves counted as empty keep their old stock",
+      "severity": "High",
+      "body": "The 13 Dec cycle-count file from DEL-2 had the row KL-MASALA-250,DEL-2,0 because the shelf was empty. After the import the system still shows 14 units of Masala Chai at DEL-2, the import summary lists the row as skipped (updated 1, skipped 2) and the 'zeroed' list is empty, so the website keeps selling stock we don't have. Rows with a blank count (not counted this cycle) must still be left alone.",
+      "tests": [
+        "a counted zero sets stock to zero",
+        "zero counts are listed in the import summary"
+      ]
+    },
+    {
+      "id": "ST-102",
+      "title": "Stock valuation report is in the wrong order",
+      "severity": "Medium",
+      "body": "Finance plans cycle counts from the top of the valuation report. Today it lists Green Tea 25 bags (₹8,640.00) first and Assam CTC (₹33,000.00) second, while Masala Chai (₹12,150.00) ends up last, below Darjeeling (₹1,240.00). The top-3 list therefore picks Green Tea, Assam and the steel tumblers. The order only looks right when every value has the same number of digits.",
+      "tests": [
+        "stock report lists the most valuable SKUs first",
+        "top 3 SKUs by stock value"
+      ]
+    },
+    {
+      "id": "ST-103",
+      "title": "Discounted invoice lines are one paisa short",
+      "severity": "High",
+      "body": "Masala Chai 250 g (₹299.00) with the 7% subscriber discount is billed ₹278.06; finance's sheet says ₹278.07. Darjeeling (₹649.00) at 7% off shows ₹603.56 instead of ₹603.57, and 3 x Assam CTC at 34% off shows ₹493.01 instead of ₹493.02, so the day's GST reconciliation never matches. Lines without a discount are fine. Finance's rule: each discounted line is rounded to the nearest paisa.",
+      "tests": [
+        "7% subscriber discount is billed to the paisa",
+        "invoice total matches finance's sheet for a mixed basket"
+      ]
+    },
+    {
+      "id": "ST-104",
+      "title": "Multi-line orders lose their stock holds",
+      "severity": "High",
+      "body": "Order ORD-1001 (Assam, Masala Chai, Darjeeling) was reserved at 10:00 with the normal 30-minute hold. Right after, only the Darjeeling hold is active, and it runs until 11:30; the Assam and Masala holds already show as expired, so that stock was sold twice. The checkout team also reports that the timestamp they pass in jumps forward 30 minutes after every reserve call (09:15 became 09:45).",
+      "tests": [
+        "every line of a batch order stays held for 30 minutes",
+        "reserving does not move the caller's clock"
+      ]
+    },
+    {
+      "id": "ST-105",
+      "title": "Delisted SKU crashes pricing with a TypeError",
+      "severity": "Medium",
+      "body": "A customer's saved cart still contains KL-OLD-500, which was removed from the catalog. Pricing the order returns a 500 with \"TypeError: Cannot read properties of undefined (reading 'unitPricePaise')\", and reserving it fails with \"... (reading 'status')\". The app expects an UnknownSkuError that names the SKU, so it can ask the customer to remove that item.",
+      "tests": [
+        "pricing an unknown SKU names the SKU",
+        "reserving an unknown SKU names the SKU"
+      ]
+    }
+  ],
+  "hidden_dir": "test"
+}

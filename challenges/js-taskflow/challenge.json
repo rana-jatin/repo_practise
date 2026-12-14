@@ -4,6 +4,15 @@
   "title": "taskflow: background job toolkit",
   "stack": "JavaScript",
   "framework": "Node.js + node:test",
+  "language": "JavaScript",
+  "track": "Backend",
+  "summary": "A background-job toolkit: queue, retries, cache and latency stats misbehave.",
+  "skills": [
+    "async/await",
+    "promise retries",
+    "sorting numbers",
+    "TTL cache"
+  ],
   "difficulty": "Medium",
   "time_limit_min": 60,
   "runner": "node",

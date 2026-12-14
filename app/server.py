@@ -38,6 +38,8 @@ def challenge_summary(c, e):
     return {
         "id": c["id"], "title": c["title"], "stack": c["stack"], "framework": c["framework"],
         "difficulty": c["difficulty"], "time_limit_min": c["time_limit_min"],
+        "language": c.get("language", c["stack"]), "track": c.get("track", "Backend"),
+        "summary": c.get("summary", ""), "skills": c.get("skills", []),
         "ticket_count": len(c["tickets"]),
         "started": bool(e.get("started_at")),
         "tickets_fixed": e.get("tickets_fixed", 0),
@@ -52,6 +54,7 @@ def challenge_detail(uid, c):
     return {
         **challenge_summary(c, e),
         "scenario": c["scenario"], "setup": c["setup"], "run_command": c["run_command"],
+        "protected": c["protected"],
         "tickets": [{k: t[k] for k in ("id", "title", "severity", "body")} for t in c["tickets"]],
         "started_at": e.get("started_at"), "submitted_at": e.get("submitted_at"),
         "hint_points_used": e.get("hint_points_used", 0), "hint_budget": coach.HINT_BUDGET,

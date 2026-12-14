@@ -1,0 +1,12 @@
+{
+  "name": "cartui",
+  "version": "2.3.0",
+  "description": "Frontend state and UI logic for the TiffinTap ordering web app",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

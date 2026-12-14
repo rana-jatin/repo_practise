@@ -6,7 +6,7 @@ from . import config, sandbox
 
 MAX_OUTPUT = 60_000
 
-PYTEST_LINE = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\s+(\S+)")
+PYTEST_LINE = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\s+(\S+::\S+)")
 DJANGO_LINE = re.compile(r"^(test\w*) \(([\w.]+)\)(?:\s*\n.*?)?\s*\.\.\.\s*(ok|FAIL|ERROR|skipped|expected failure|unexpected success)",
                          re.M)
 TAP_LINE = re.compile(r"^(\s*)(not ok|ok) \d+ - (.*?)(?:\s+#\s+(SKIP|TODO).*)?$")
@@ -49,7 +49,7 @@ def parse_tap(out: str):
             continue
         indent, word, name, directive = m.groups()
         name = name.strip().replace("\\#", "#")
-        if name.endswith((".js", ".mjs", ".cjs")):
+        if name.endswith((".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")):
             continue  # file wrapper on older Node versions
         status = "skipped" if directive else ("passed" if word == "ok" else "failed")
         if name in tests and tests[name]["status"] == "failed":
