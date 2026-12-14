@@ -30,6 +30,7 @@ const AI = {
   providers: [],
   hintBudget: 12,
   levels: { 1: 1, 2: 2, 3: 3 },
+  modes: null, defaultMode: 'medium', budgetMin: 0, budgetMax: 30,
   get settings() { return store.get(`rp.ai.${ME ? ME.username : ''}`, {}) || {}; },
   set settings(v) { store.set(`rp.ai.${ME ? ME.username : ''}`, v); },
   get keyName() { return `rp.key.${ME ? ME.username : ''}`; },
@@ -745,6 +746,8 @@ async function boot() {
   try {
     const p = await api('GET', '/ai/providers');
     AI.providers = p.providers; AI.hintBudget = p.hint_budget; AI.levels = p.levels || AI.levels;
+    AI.modes = p.modes || null; AI.defaultMode = p.default_mode || 'medium';
+    AI.budgetMin = p.budget_min ?? 0; AI.budgetMax = p.budget_max ?? 30;
   } catch (e) {
     if (!e.auth) toast("The AI coach settings didn't load. The rest of the site works; reload to try again.", { kind: 'warn' });
   }

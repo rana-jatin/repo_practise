@@ -189,21 +189,13 @@ def all_entries(uid):
 
 
 def update_progress(uid, cid, fn):
-    with db.write_lock:
-        c = db.conn()
-        c.execute("BEGIN IMMEDIATE")
-        try:
-            row = c.execute("SELECT data FROM progress WHERE user_id=? AND challenge_id=?",
-                            (uid, cid)).fetchone()
-            entry = json.loads(row["data"]) if row else {}
-            fn(entry)
-            c.execute("INSERT INTO progress(user_id, challenge_id, data) VALUES (?,?,?) "
-                      "ON CONFLICT(user_id, challenge_id) DO UPDATE SET data=excluded.data",
-                      (uid, cid, json.dumps(entry)))
-            c.execute("COMMIT")
-        except Exception:
-            c.execute("ROLLBACK")
-            raise
+    with db.transaction(lock_key=f"progress:{int(uid)}:{cid}") as tx:
+        row = tx.one("SELECT data FROM progress WHERE user_id=? AND challenge_id=?", (uid, cid))
+        entry = json.loads(row["data"]) if row else {}
+        fn(entry)
+        tx.run("INSERT INTO progress(user_id, challenge_id, data) VALUES (?,?,?) "
+               "ON CONFLICT(user_id, challenge_id) DO UPDATE SET data=excluded.data",
+               (uid, cid, json.dumps(entry)))
     return entry
 
 

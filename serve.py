@@ -9,7 +9,7 @@ import sys
 if sys.version_info < (3, 10):
     sys.exit("RepoPractise hosted needs Python 3.10 or newer.")
 
-from app import sandbox, server  # noqa: E402
+from app import db, sandbox, server  # noqa: E402
 
 
 def main():
@@ -17,6 +17,8 @@ def main():
         httpd = server.serve()
     except sandbox.SandboxError as e:
         sys.exit(f"Can't start the sandbox: {e}")
+    except db.DatabaseError as e:
+        sys.exit(f"Can't start: {e}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

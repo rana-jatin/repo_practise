@@ -98,13 +98,18 @@ def create_user(username, password, invite_code="", ip=""):
     if ip and not db.hit("ip:" + ip, "signup", config.SIGNUPS_PER_IP_PER_HOUR):
         raise AuthError("Too many new accounts from this network. Try again in an hour.")
     pw_hash = hash_password(password)
-    with db.write_lock:
-        c = db.conn()
-        if c.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
-            raise AuthError("That username is taken.")
-        cur = c.execute("INSERT INTO users(username, pw_hash, created_at) VALUES (?,?,?)",
-                        (name, pw_hash, db.now()))
-        return cur.lastrowid
+    try:
+        with db.transaction() as tx:
+            if tx.one("SELECT 1 AS x FROM users WHERE username=?", (name,)):
+                raise AuthError("That username is taken.")
+            uid = tx.one("INSERT INTO users(username, pw_hash, created_at) VALUES (?,?,?) RETURNING id",
+                         (name, pw_hash, db.now()))["id"]
+    except db.IntegrityError:           # someone took the name in the same instant
+        raise AuthError("That username is taken.") from None
+    # A brand-new account starts with empty workspaces, even if an old folder with this id
+    # was left on disk (for example after switching databases).
+    shutil.rmtree(config.DATA_DIR / "users" / str(int(uid)), ignore_errors=True)
+    return uid
 
 
 def authenticate(username, password, ip=""):
@@ -123,8 +128,10 @@ def authenticate(username, password, ip=""):
 
 def set_password(user_id, password):
     _check_new_password(password)
-    db.run("UPDATE users SET pw_hash=? WHERE id=?", (hash_password(password), user_id))
-    db.run("DELETE FROM sessions WHERE user_id=?", (user_id,))
+    pw_hash = hash_password(password)
+    with db.transaction() as tx:
+        tx.run("UPDATE users SET pw_hash=? WHERE id=?", (pw_hash, user_id))
+        tx.run("DELETE FROM sessions WHERE user_id=?", (user_id,))
 
 
 def change_password(user_id, current, new):

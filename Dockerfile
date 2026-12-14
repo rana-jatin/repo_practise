@@ -8,7 +8,8 @@ FROM docker:cli AS dockercli
 FROM python:3.12-slim-bookworm
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
-RUN pip install --no-cache-dir "pytest>=8,<10" "django>=5.0,<6" "flask>=3,<4" && rm -rf /root/.cache
+RUN pip install --no-cache-dir "pytest>=8,<10" "django>=5.0,<6" "flask>=3,<4" \
+        "psycopg[binary]>=3.2,<4" "psycopg-pool>=3.2,<4" && rm -rf /root/.cache
 WORKDIR /app
 COPY app ./app
 COPY challenges ./challenges

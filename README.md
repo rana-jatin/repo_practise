@@ -5,9 +5,18 @@ Ten buggy codebases across Python, JavaScript and TypeScript (Django, Flask, SQL
 each with five bug tickets, visible tests and hidden checks. Learners filter by language, track and difficulty. There is
 also an optional AI coach that gives hints only, using each learner's own API key.
 
+Before each attempt, learners pick a coach mode and a hint limit (0 to 30 points, 0 turns the coach off). Both stay fixed
+until they reset as a fresh attempt, and the server enforces them:
+
+- **Easy:** fuller hints (Nudge, Locate, Explain), 20 points by default.
+- **Medium:** the classic coach, shorter replies, 12 points by default.
+- **Hard:** only syntax and error-message help, plus at most which file to open (Syntax, File levels), 6 points by default.
+
+No mode ever names the bug or writes the fix.
+
 What's new compared with the local version:
 
-- **Accounts:** sign-up and login, optional invite code, change password, delete account.
+- **Accounts:** sign-up and login, optional invite code, change password, delete account. Stored in SQLite, or in Supabase/PostgreSQL when `DATABASE_URL` is set, so they survive restarts on hosts with no disk.
 - **Separate workspaces:** every learner has their own code, timer, scores and AI chat.
 - **Sandboxed runs:** every Run or Submit happens in a fresh, locked-down container with no internet, memory, CPU and time limits.
 - **Download my code:** learners can grab their workspace as a zip.

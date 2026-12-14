@@ -31,6 +31,11 @@ HOST = env("HOST", "127.0.0.1" if DEV else "0.0.0.0")
 PORT = env_int("PORT", 8000)
 DATA_DIR = Path(env("DATA_DIR", str(ROOT / "data"))).resolve()
 
+# Accounts and progress database. Empty: SQLite file in DATA_DIR. Set: PostgreSQL, e.g. Supabase
+# (postgresql://user:password@host:5432/postgres). Never commit the real value.
+DATABASE_URL = env("DATABASE_URL")
+DB_POOL_SIZE = env_int("DB_POOL_SIZE", 5)        # most database connections the app keeps open
+
 # Sandbox: docker (strong, needs Docker on the host), uidpool (for PaaS hosts), local (dev only)
 SANDBOX = env("SANDBOX", "local" if DEV else "docker").lower()
 SANDBOX_IMAGE = env("SANDBOX_IMAGE", "repopractise-runner:latest")

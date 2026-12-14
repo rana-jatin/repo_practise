@@ -21,7 +21,7 @@ Free and student options (checked December 2026, prices change):
 
 - **GitHub Student Developer Pack** lists **Azure for Students** with $100 credit (you must be 18+). A B1ms or B2s Ubuntu VM fits Option A.
 - **Railway Free:** $5 of usage a month, no card, 0.5 GB RAM, 0.5 GB volume. Tight but works for a few people with the low-memory settings below.
-- **Render Free:** sleeps after 15 idle minutes and has **no persistent disk**, so every account and score is wiped on restart. Only use Render with a paid plan and a disk.
+- **Render Free:** sleeps after 15 idle minutes and has **no persistent disk**. Accounts and scores survive only if you keep them in Supabase (see "Keep accounts in Supabase" below). Code people are editing is still lost on a restart.
 
 ---
 
@@ -146,9 +146,44 @@ Open http://127.0.0.1:8000. Dev mode runs code without a sandbox, so only use it
 
 ---
 
+## Keep accounts in Supabase (any option, needed on Render Free)
+
+By default, accounts, logins and progress live in a SQLite file in the data folder. On a host with no disk (Render Free) that file is wiped on every restart or redeploy. Point the app at a free Supabase Postgres database instead and they survive.
+
+What moves to Supabase: accounts (username and scrypt password hash, never the password), login sessions (only a hash of each cookie), progress, timers, hint points, scores, last test results and the rate-limit counters.
+What stays on the server's disk: the code each person is editing. On Render Free that is wiped on restart; people press **Start** again to get a fresh copy, and their scores are still there.
+
+### 1. Create the database (free)
+
+1. Sign up at supabase.com and click **New project**. Pick a region close to your Render region (for Render Oregon, a US West region; for Render Singapore, Singapore).
+2. Set a **database password**. Use only letters and digits, so it can go in a URL as is. Save it somewhere safe.
+3. When the project is ready, click **Connect** at the top of the project page and choose **Session pooler**. Copy the string. It looks like
+   `postgresql://postgres.abcdefghijkl:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres`
+4. Replace `[YOUR-PASSWORD]` with your database password and add `?sslmode=require` at the end.
+
+Use a pooler string, not "Direct connection": the direct one needs IPv6, which Render doesn't have. The app also supports the **Transaction pooler** (port 6543), but the Session pooler is the one that behaves exactly like what was tested.
+
+### 2. Give it to the app
+
+- **Render:** your service → **Environment** → add `DATABASE_URL` with the string from step 1 → **Save, rebuild and deploy**.
+- **Railway:** add the same `DATABASE_URL` variable.
+- **VPS:** add `DATABASE_URL=...` to `.env` and run `docker compose up -d`.
+
+Keep the string secret: it contains your database password. Put it only in the host's environment settings, never in the code or on GitHub.
+
+On start, the log shows `accounts and progress: PostgreSQL at aws-...pooler.supabase.com:5432/postgres`. The app creates its tables by itself (`rp_users`, `rp_sessions`, `rp_progress`, `rp_last_runs`, `rp_events`). You'll see them in Supabase under **Table Editor**. Row Level Security is switched on for them and Supabase's public API roles get no access, so the tables can only be reached with your database password.
+
+If the app can't connect, it stops and the log says why (wrong password, wrong host, and so on).
+
+### Notes
+
+- Moving from SQLite doesn't copy old accounts. On Render Free there's nothing to copy, because the old file was wiped anyway.
+- `python admin.py list-users` and the other admin commands use the same database when `DATABASE_URL` is set.
+- To go back to SQLite, remove `DATABASE_URL`.
+
 ## What protects the site
 
-- **Accounts:** passwords hashed with scrypt; login cookie is HttpOnly and Secure; every change needs a CSRF token; repeated wrong passwords and mass sign-ups are slowed down.
+- **Accounts:** passwords hashed with scrypt (also when stored in Supabase); login cookie is HttpOnly and Secure; every change needs a CSRF token; repeated wrong passwords and mass sign-ups are slowed down.
 - **Each user is separate:** own workspace, progress and code; nobody can open another person's files.
 - **Hidden checks stay hidden:** the answers and hidden tests live only on the server, in files learners' code can't read, and are added to a temporary copy only while grading. The grade shows which checks passed, never their code or output. They are packed, not encrypted, so keep your GitHub repo **private**: a public repo gives the answers away.
 - **Test files can't be faked:** edited test files are put back before every run, and only real test names count.
@@ -164,9 +199,13 @@ Tested here:
 - Hostile code in the Docker sandbox: no internet or DNS, can't find the answers or the database, can't write outside its folder, and a fork bomb, memory hog, infinite loop and output flood were all stopped without hurting the server.
 - The full Docker Compose stack behind Caddy (on plain HTTP).
 - The Railway-style sandbox inside an unprivileged container (internet open, as stated above).
+- Accounts in PostgreSQL 16 over SSL (as with Supabase) and in SQLite: sign-up, invite code, login, wrong passwords, logout, password change (other devices logged out), delete account, 8 simultaneous sign-ups for one name, 30 simultaneous requests, progress and scores. In a Render-like container, accounts, progress and login cookies survived a redeploy with a wiped disk. Dropped database connections recover without errors. Learners' code in the Render-style sandbox can't see `DATABASE_URL`.
+- Coach modes and hint limits, with a fake AI provider, in SQLite and PostgreSQL: each mode's levels and reply limits (Hard keeps at most 1 code line and 650 characters), the limit is fixed once started, a fresh attempt sets new choices, 0 turns the coach off, a failed AI call gives the points back, and 6 hints sent at once on 3 points let exactly 3 through.
 
 Not tested:
 
 - A real deployment on a VPS, Railway or Render, and a real HTTPS certificate.
+- A real Supabase project (tested against a local PostgreSQL set up the same way).
 - Clicking through the site in a real browser.
-- The AI coach with a real API key.
+- The AI coach with a real API key, and how well each mode's prompt holds up against a real model.
+- The new start-of-attempt screen (mode and hint limit) in a browser.

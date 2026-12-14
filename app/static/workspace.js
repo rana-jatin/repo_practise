@@ -5,11 +5,14 @@ const WS = (() => {
   const LH = 20;                         // editor line height in px (matches --ed-line)
   const PLAIN_CHARS = 400000;            // above this, no syntax highlighting
   const PLAIN_LINES = 8000;
-  const LEVELS = [
+  const FALLBACK_LEVELS = [
     { n: 1, name: 'Nudge', desc: 'Where to start looking. Does not name the buggy function.' },
     { n: 2, name: 'Locate', desc: 'Which file and function or line area to look at.' },
     { n: 3, name: 'Explain', desc: 'The language or framework concept behind the bug.' },
   ];
+  const modeInfo = (id) => (AI.modes || []).find((m) => m.id === id) || null;
+  const levelsFor = (mode) => { const m = modeInfo(mode); return m ? m.levels : FALLBACK_LEVELS; };
+  const lv = (n) => S.levels.find((l) => l.n === n) || S.levels[0];
   const DEFAULT_LAYOUT = { left: 300, right: 370, panel: 260, panelOpen: true, coach: true, side: true };
   const mqDrawer = window.matchMedia('(max-width: 1199px)');
   const mqMobile = window.matchMedia('(max-width: 759px)');
@@ -43,7 +46,12 @@ const WS = (() => {
     setTopbar(h('div', { class: 'wsbar' }, h('a', { class: 'icon-btn back', href: '#/', 'aria-label': 'All challenges' }, icon('arrow-left')), h('span', { class: 'spin' }), h('span', { class: 'muted small' }, 'Opening workspace…')));
     view.replaceChildren(h('div', { class: 'panel-empty', style: 'height:calc(100dvh - var(--topbar-h))' }, h('span', { class: 'spin' }), 'Preparing your workspace…'));
     let c = await api('GET', `/challenges/${id}`);
-    if (!c.started) c = await api('POST', `/challenges/${id}/start`);
+    if (!c.started) {
+      const choice = await attemptSetup(c);
+      if (location.hash.indexOf(`#/c/${id}`) !== 0) return;
+      if (!choice) { location.hash = '#/'; return; }
+      c = await api('POST', `/challenges/${id}/start`, choice);
+    }
     const files = (await api('GET', `/challenges/${id}/files`)).files;
     if (location.hash.indexOf(`#/c/${id}`) !== 0) return;       // navigated away while loading
     const saved = store.get(`rp.tabs.${user()}.${id}`, null);
@@ -53,7 +61,7 @@ const WS = (() => {
       sideTab: saved && saved.paths && saved.paths.length ? 'files' : 'tickets',
       panelTab: 'results', failingOnly: false, outputMark: null,
       openDirs: initialOpenDirs(files), filter: '',
-      level: 1, busy: null, chatBusy: false, timer: null, warnedOver: false,
+      level: 1, levels: levelsFor(c.coach_mode), busy: null, chatBusy: false, timer: null, warnedOver: false,
       tickets: (c.last_run && c.last_run.tickets) || null,
       collapsedTickets: new Set(),
       mtab: 'code', drawer: false, els: {},
@@ -1009,7 +1017,7 @@ const WS = (() => {
       title: 'Reset the code?', danger: true, iconName: 'reset',
       message: 'Every file goes back to the original buggy version. Your edits will be lost.',
       details: h('div', { class: 'info-note small', style: 'margin-top:12px' },
-        h('b', {}, 'Fresh attempt'), ' also restarts the timer and gives back your hint points. ',
+        h('b', {}, 'Fresh attempt'), ' also restarts the timer and gives back your hint points, and you pick the coach mode and hint limit again. ',
         h('b', {}, 'Keep timer'), ' resets the code only.'),
       buttons: [
         { label: 'Cancel', value: null, kind: 'ghost' },
@@ -1019,8 +1027,14 @@ const WS = (() => {
     });
     if (!choice || !S) return;
     const cid = S.c.id;
+    let body = { restart_timer: choice === 'fresh' };
+    if (choice === 'fresh') {
+      const picked = await attemptSetup(S.c, { fresh: true });
+      if (!picked || !S || S.c.id !== cid) return;
+      body = { ...body, ...picked };
+    }
     try {
-      await api('POST', `/challenges/${encodeURIComponent(cid)}/reset`, { restart_timer: choice === 'fresh' });
+      await api('POST', `/challenges/${encodeURIComponent(cid)}/reset`, body);
     } catch (e) { showError(e); return; }
     try { sessionStorage.removeItem(chatKey()); } catch { /* blocked */ }
     store.del(`rp.mod.${user()}.${cid}`, sessionStorage);
@@ -1060,6 +1074,65 @@ const WS = (() => {
     });
   }
 
+  // ================================================================ attempt setup
+  /** Before an attempt starts: pick the coach mode and the hint limit. Resolves to the choice, or null. */
+  function attemptSetup(c, { fresh = false } = {}) {
+    return new Promise((resolve) => {
+      const modes = AI.modes && AI.modes.length ? AI.modes : null;
+      const min = AI.budgetMin ?? 0;
+      const max = AI.budgetMax ?? 30;
+      let mode = (c.coach_mode && modeInfo(c.coach_mode)) ? c.coach_mode : (AI.defaultMode || 'medium');
+      let budget = modes ? modeInfo(mode).default_budget : 12;
+      let touched = false;
+      const desc = h('p', { class: 'small muted', style: 'margin:8px 0 0;min-height:2.6em' });
+      const levelsLine = h('p', { class: 'tiny faint', style: 'margin:4px 0 0' });
+      const modeBtns = (modes || []).map((m) => h('button', { type: 'button', 'aria-pressed': 'false', 'data-mode': m.id, onclick: () => pickMode(m.id) }, m.label));
+      const range = h('input', { type: 'range', min: String(min), max: String(max), step: '1', 'aria-label': 'Hint limit in points', style: 'flex:1' });
+      const num = h('input', { type: 'number', min: String(min), max: String(max), step: '1', inputmode: 'numeric', 'aria-label': 'Hint limit in points', style: 'width:72px' });
+      const budgetNote = h('div', { class: 'field-hint' });
+      function show() {
+        for (const b of modeBtns) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+        const m = modeInfo(mode);
+        if (m) {
+          desc.textContent = m.desc;
+          levelsLine.textContent = 'Hint levels: ' + m.levels.map((l) => `${l.name} (${plural(l.cost, 'pt')})`).join(' · ');
+        }
+        range.value = String(budget); num.value = String(budget);
+        budgetNote.textContent = budget === 0 ? 'The coach is off for this attempt.'
+          : `Up to ${plural(budget, 'point')} of hints. Unused points help your independence score.`;
+      }
+      function pickMode(id) {
+        mode = id;
+        if (!touched) budget = modeInfo(id).default_budget;
+        show();
+      }
+      function setBudget(v) {
+        const n = Math.round(Number(v));
+        if (!Number.isFinite(n)) return;
+        budget = Math.max(min, Math.min(max, n)); touched = true; show();
+      }
+      range.addEventListener('input', () => setBudget(range.value));
+      num.addEventListener('change', () => setBudget(num.value));
+      let m;
+      const startBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => m.close({ coach_mode: mode, hint_budget: budget }) }, fresh ? 'Start fresh attempt' : 'Start challenge');
+      m = openModal({
+        title: fresh ? 'Set up your fresh attempt' : 'Before you start', subtitle: c.title, size: 'narrow', iconName: 'sparkles',
+        body: [
+          h('p', { class: 'small muted', style: 'margin:0' }, "These stay fixed until you reset as a fresh attempt, so pick what you'd allow yourself in the real round."),
+          modes ? h('div', { class: 'field' }, h('label', {}, 'Coach mode'),
+            h('div', { class: 'seg', role: 'group', 'aria-label': 'Coach mode', style: 'width:100%' }, modeBtns.map((b) => { b.style.flex = '1'; b.style.justifyContent = 'center'; return b; })),
+            desc, levelsLine) : null,
+          h('div', { class: 'field' }, h('label', {}, 'Hint limit (points)'),
+            h('div', { style: 'display:flex;gap:10px;align-items:center' }, range, num), budgetNote),
+        ],
+        footer: [h('button', { class: 'btn ghost', type: 'button', onclick: () => m.close(null) }, 'Cancel'), startBtn],
+        onClose: (v) => resolve(v || null),
+      });
+      show();
+      startBtn.focus();
+    });
+  }
+
   // ================================================================ coach
   const chatKey = () => `rp.chat.${user()}.${S.c.id}`;
   function getChat() { try { return JSON.parse(sessionStorage.getItem(chatKey()) || '[]'); } catch { return []; } }
@@ -1068,7 +1141,8 @@ const WS = (() => {
   function buildCoach() {
     const E = S.els;
     E.coachModel = h('div', { class: 'model' });
-    E.levelBtns = LEVELS.map((l) => h('button', { type: 'button', 'aria-pressed': 'false', 'data-level': String(l.n), title: l.desc, onclick: () => setLevel(l.n) },
+    E.modeBadge = h('span', { class: `badge coach-mode ${S.c.coach_mode || 'medium'}`, title: (modeInfo(S.c.coach_mode) || {}).desc || '' }, `${(modeInfo(S.c.coach_mode) || { label: 'Medium' }).label} mode`);
+    E.levelBtns = S.levels.map((l) => h('button', { type: 'button', 'aria-pressed': 'false', 'data-level': String(l.n), title: l.desc, onclick: () => setLevel(l.n) },
       l.name, h('small', {}, `${AI.cost(l.n)} pt${AI.cost(l.n) === 1 ? '' : 's'}`)));
     E.levelDesc = h('div', { class: 'level-desc' });
     E.meter = h('div', { class: 'meter' }, h('i'));
@@ -1088,20 +1162,20 @@ const WS = (() => {
       h('div', { class: 'coach-head' },
         h('div', { class: 'coach-title' },
           h('span', { class: 'ci' }, icon('sparkles')),
-          h('div', { style: 'min-width:0' }, h('h2', {}, 'Debug Coach'), E.coachModel),
+          h('div', { style: 'min-width:0' }, h('h2', {}, 'Debug Coach ', E.modeBadge), E.coachModel),
           h('div', { class: 'acts' },
             h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'AI coach settings', title: 'AI settings', onclick: openSettings }, icon('sliders', 'sm')),
             h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Clear the conversation', title: 'Clear conversation', onclick: clearChat }, icon('trash', 'sm')),
             h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'Close the coach', title: `Close (${MOD}+I)`, onclick: () => toggleCoach() }, icon('x', 'sm')))),
         h('div', { class: 'seg levels', role: 'group', 'aria-label': 'Hint level' }, E.levelBtns),
         E.levelDesc,
-        h('div', { class: 'budget' }, h('div', { class: 'row' }, h('span', {}, 'Hint budget'), E.budgetText), E.meter),
+        h('div', { class: 'budget' }, h('div', { class: 'row' }, h('span', {}, 'Hints left'), E.budgetText), E.meter),
         h('label', { class: 'share' }, E.share, h('span', {}, 'Let the coach see ', E.shareName))),
       E.chat,
       h('div', { class: 'coach-input' },
         h('div', { class: 'composer' }, E.q, E.askBtn),
         h('div', { class: 'coach-hint' }, h('span', {}, kbd('Enter'), ' send · ', kbd('Shift', 'Enter'), ' new line'), E.costHint)));
-    setLevel(1);
+    setLevel(S.levels[0].n);
   }
 
   function autoGrow() {
@@ -1114,7 +1188,7 @@ const WS = (() => {
     S.level = n;
     const E = S.els;
     for (const b of E.levelBtns) b.setAttribute('aria-pressed', String(Number(b.dataset.level) === n));
-    E.levelDesc.textContent = LEVELS[n - 1].desc;
+    E.levelDesc.textContent = lv(n).desc;
     renderCoachState();
   }
 
@@ -1131,23 +1205,24 @@ const WS = (() => {
     E.coachModel.className = `model ${ready ? 'ok' : ''}`;
     E.coachModel.textContent = ready ? AI.label() : 'Not set up yet';
     const used = S.c.hint_points_used || 0;
-    const budget = S.c.hint_budget || AI.hintBudget;
-    const left = budget - used;
-    const pct = Math.min(100, (100 * used) / budget);
+    const budget = S.c.hint_budget ?? AI.hintBudget;
+    const left = Math.max(0, budget - used);
+    const pct = budget ? Math.min(100, (100 * used) / budget) : 100;
     E.meter.className = `meter ${pct >= 85 ? 'high' : pct >= 50 ? 'mid' : ''}`;
     $('i', E.meter).style.width = `${pct}%`;
     E.meter.setAttribute('role', 'meter');
     E.meter.setAttribute('aria-valuemin', '0'); E.meter.setAttribute('aria-valuemax', String(budget)); E.meter.setAttribute('aria-valuenow', String(used));
     E.meter.setAttribute('aria-label', 'Hint points used');
-    E.budgetText.replaceChildren(h('b', {}, String(used)), ` / ${budget} points used`);
+    if (budget === 0) E.budgetText.replaceChildren('Coach off for this attempt');
+    else E.budgetText.replaceChildren(h('b', {}, String(left)), ` of ${plural(budget, 'point')} left`);
     for (const b of E.levelBtns) b.disabled = AI.cost(Number(b.dataset.level)) > left;
     const cost = AI.cost(S.level);
     const blocked = cost > left;
-    E.costHint.textContent = blocked ? (left > 0 ? `Not enough points for ${LEVELS[S.level - 1].name}` : 'Hint budget used up') : `This hint costs ${plural(cost, 'point')}`;
+    E.costHint.textContent = budget === 0 ? 'You set 0 hints for this attempt' : blocked ? (left > 0 ? `Not enough points for ${lv(S.level).name}` : 'Hint budget used up') : `This hint costs ${plural(cost, 'point')}`;
     E.costHint.style.color = blocked ? 'var(--red)' : '';
     E.askBtn.disabled = S.chatBusy || blocked;
-    E.q.placeholder = ready ? `Ask for a ${LEVELS[S.level - 1].name.toLowerCase()}…` : 'Set up the AI coach to ask for hints';
-    if (blocked && left > 0) { const best = LEVELS.filter((l) => AI.cost(l.n) <= left).pop(); if (best && best.n !== S.level) setLevel(best.n); }
+    E.q.placeholder = !ready ? 'Set up the AI coach to ask for hints' : budget === 0 ? 'Coach is off for this attempt' : `Ask for a ${lv(S.level).name.toLowerCase()} hint…`;
+    if (blocked && left > 0) { const best = S.levels.filter((l) => AI.cost(l.n) <= left).pop(); if (best && best.n !== S.level) setLevel(best.n); }
   }
 
   function clearChat() {
@@ -1168,18 +1243,22 @@ const WS = (() => {
           h('p', { class: 'tiny faint' }, 'The coach gives hints, never the fix. Each hint costs a few points of your independence score.')));
         return;
       }
-      const ideas = ['Where should I start?', 'What does the first failing test check?', 'Explain the error in my last test run', 'Which ticket is the easiest to fix first?'];
+      const ideas = S.c.coach_mode === 'hard'
+        ? ['What does this error message mean?', 'How do I write a list comprehension?', 'Which file should I open for the first ticket?']
+        : ['Where should I start?', 'What does the first failing test check?', 'Explain the error in my last test run', 'Which ticket is the easiest to fix first?'];
       E.chat.replaceChildren(h('div', { class: 'coach-empty' },
         h('div', { class: 'ei' }, icon('message', 'lg')),
         h('h3', {}, 'Stuck? Ask for a hint'),
-        h('p', {}, 'The coach gives hints, never the fix. Start with a Nudge, and run the tests first so it can see what fails.'),
+        h('p', {}, S.c.coach_mode === 'hard'
+          ? 'Hard mode: the coach only helps with syntax and error messages, and at most which file to open.'
+          : 'The coach gives hints, never the fix. Start with a Nudge, and run the tests first so it can see what fails.'),
         h('div', { class: 'suggest' }, ideas.map((q) => h('button', { type: 'button', onclick: () => { E.q.value = q; autoGrow(); E.q.focus(); } }, q)))));
       return;
     }
     E.chat.replaceChildren(...msgs.map((m) => {
       if (m.role === 'system') return h('div', { class: 'msg system', role: 'alert' }, icon('alert', 'sm'), h('div', {}, m.content));
       if (m.role === 'user') {
-        const mm = m.content.match(/^\[(Nudge|Locate|Explain)\] ([\s\S]*)$/);
+        const mm = m.content.match(/^\[(Nudge|Locate|Explain|Syntax|File)\] ([\s\S]*)$/);
         return h('div', { class: 'msg user' }, mm ? h('span', { class: 'lvl' }, mm[1]) : null, mm ? mm[2] : m.content);
       }
       const el = h('div', { class: 'msg assistant' });
@@ -1196,12 +1275,12 @@ const WS = (() => {
     if (!AI.ready()) { openSettings(); return; }
     if (!q) { E.q.focus(); return; }
     const used = S.c.hint_points_used || 0;
-    const budget = S.c.hint_budget || AI.hintBudget;
+    const budget = S.c.hint_budget ?? AI.hintBudget;
     if (used + AI.cost(S.level) > budget) { toast('Not enough hint points left for this level. Reset with a fresh attempt to get them back.', { kind: 'warn' }); return; }
     const s = AI.settings;
     const history = getChat().filter((m) => m.role !== 'system');
     const msgs = getChat();
-    msgs.push({ role: 'user', content: `[${LEVELS[S.level - 1].name}] ${q}` });
+    msgs.push({ role: 'user', content: `[${lv(S.level).name}] ${q}` });
     setChat(msgs);
     E.q.value = ''; autoGrow();
     S.chatBusy = true;
@@ -1215,7 +1294,7 @@ const WS = (() => {
         share_file: E.share.checked, open_path: t ? t.path : null,
       });
       msgs.push({ role: 'assistant', content: r.reply });
-      if (S && S.c.id === cid) { S.c.hint_points_used = r.hint_points_used; if (r.hint_budget) S.c.hint_budget = r.hint_budget; }
+      if (S && S.c.id === cid) { S.c.hint_points_used = r.hint_points_used; if (r.hint_budget != null) S.c.hint_budget = r.hint_budget; }
     } catch (e) {
       if (e.auth) return;
       const d = describeError(e);

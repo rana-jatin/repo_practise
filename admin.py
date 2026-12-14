@@ -30,7 +30,10 @@ def ask_password():
 
 
 def main(argv):
-    db.init()
+    try:
+        db.init()
+    except db.DatabaseError as e:
+        sys.exit(str(e))
     if len(argv) < 2:
         sys.exit(__doc__)
     cmd = argv[1]
@@ -41,7 +44,7 @@ def main(argv):
         print(f"{'id':>4}  {'username':<24} {'joined':<17} {'last login':<17} challenges")
         for r in rows:
             print(f"{r['id']:>4}  {r['username']:<24} {fmt(r['created_at']):<17} {fmt(r['last_login']):<17} {r['started']}")
-        print(f"{len(rows)} user(s). Data folder: {config.DATA_DIR}")
+        print(f"{len(rows)} user(s). Accounts: {db.describe()}. Workspaces: {config.DATA_DIR}")
     elif cmd == "create-user" and len(argv) == 3:
         config.ALLOW_SIGNUP = True
         config.INVITE_CODE = ""

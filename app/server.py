@@ -33,6 +33,10 @@ class Limited(Exception):
     pass
 
 
+class HintBudgetUsed(Exception):
+    pass
+
+
 # ------------------------------------------------------------ views
 def challenge_summary(c, e):
     return {
@@ -57,7 +61,8 @@ def challenge_detail(uid, c):
         "protected": c["protected"],
         "tickets": [{k: t[k] for k in ("id", "title", "severity", "body")} for t in c["tickets"]],
         "started_at": e.get("started_at"), "submitted_at": e.get("submitted_at"),
-        "hint_points_used": e.get("hint_points_used", 0), "hint_budget": coach.HINT_BUDGET,
+        "hint_points_used": e.get("hint_points_used", 0), "hint_budget": coach.attempt_settings(e)[1],
+        "coach_mode": coach.attempt_settings(e)[0],
         "last_run": store.get_last_run(uid, c["id"]), "last_grade": e.get("last_grade"),
         "attempts": e.get("attempts", 0),
     }
@@ -89,7 +94,7 @@ def grade(uid, c):
     limit = c["time_limit_min"] * 60
     time_factor = 1.0 if elapsed <= limit else max(0.0, 1 - (elapsed - limit) / limit)
     used = e.get("hint_points_used", 0)
-    hint_factor = max(0.0, 1 - used / coach.HINT_BUDGET)
+    hint_factor = max(0.0, 1 - used / coach.HINT_BUDGET)   # fixed reference, whatever limit was chosen
     total = len(tests)
     passed = sum(t["status"] == "passed" for t in tests)
     ratio = passed / total if total else 0.0
@@ -117,6 +122,7 @@ def grade(uid, c):
         "hidden": {"passed": len(hidden) - len(hid_fail), "total": len(hidden), "failing": hid_fail},
         "tickets": tickets, "elapsed_s": elapsed, "time_limit_s": limit,
         "hint_points_used": used, "tests_restored": changed,
+        "coach_mode": coach.attempt_settings(e)[0], "hint_budget": coach.attempt_settings(e)[1],
         "revealed": e.get("revealed", False),
     }
 
@@ -348,7 +354,9 @@ class Handler(BaseHTTPRequestHandler):
                                                    for c in self.challenges.values()]})
         if parts == ["ai", "providers"] and method == "GET":
             return self._send(200, {"providers": ai.public_providers(), "hint_budget": coach.HINT_BUDGET,
-                                    "levels": coach.LEVEL_COST})
+                                    "levels": coach.LEVEL_COST, "modes": coach.public_modes(),
+                                    "default_mode": coach.DEFAULT_MODE,
+                                    "budget_min": coach.BUDGET_MIN, "budget_max": coach.BUDGET_MAX})
         if parts == ["ai", "models"] and method == "POST":
             self._limit(uid, "models", config.MODEL_LISTS_PER_HOUR)
             b = self._body()
@@ -368,19 +376,31 @@ class Handler(BaseHTTPRequestHandler):
         if action == "" and method == "GET":
             return self._send(200, challenge_detail(uid, c))
         if action == "start" and method == "POST":
+            b = self._body()
+            choice = coach.parse_settings(b) if b else None
             store.ensure_workspace(uid, cid)
-            store.update_progress(uid, cid, lambda e: e.setdefault("started_at", store.now()))
+
+            def begin(e):
+                if not e.get("started_at"):            # coach mode and hint limit are fixed once started
+                    e["started_at"] = store.now()
+                    e.update(choice or coach.parse_settings({}))
+            store.update_progress(uid, cid, begin)
             return self._send(200, challenge_detail(uid, c))
         if action == "reset" and method == "POST":
             b = self._body()
+            fresh = None
+            if b.get("restart_timer"):              # validate the new attempt's choices before touching files
+                mode, budget = coach.attempt_settings(store.get_entry(uid, cid))
+                fresh = coach.parse_settings(b, {"coach_mode": mode, "hint_budget": budget})
             with user_lock(uid):
                 store.reset_workspace(uid, cid)
             store.set_last_run(uid, cid, None)
 
             def upd(e):
-                if b.get("restart_timer"):          # a fresh attempt: new clock, hint points back
+                if fresh:                           # a fresh attempt: new clock, hint points back, new choices
                     e["started_at"] = store.now()
                     e["hint_points_used"] = 0
+                    e.update(fresh)
                 else:
                     e.setdefault("started_at", store.now())
             store.update_progress(uid, cid, upd)
@@ -448,39 +468,57 @@ class Handler(BaseHTTPRequestHandler):
     def _chat(self, uid, b):
         c = self._challenge(b.get("challenge_id", ""))
         cid = c["id"]
+        mode, budget = coach.attempt_settings(store.get_entry(uid, cid))
+        allowed = coach.MODES[mode]["levels"]
         try:
             level = int(b.get("level") or 1)
         except (TypeError, ValueError):
-            raise ValueError("level must be 1, 2 or 3")
-        if level not in coach.LEVEL_COST:
-            raise ValueError("level must be 1, 2 or 3")
+            level = 0
+        if level not in allowed:
+            names = ", ".join(f"{n} ({allowed[n][0]})" for n in allowed)
+            raise ValueError(f"{coach.MODES[mode]['label']} mode allows hint levels {names}.")
         question = (b.get("question") or "").strip() if isinstance(b.get("question"), str) else ""
         if not question:
             raise ValueError("Type a question first.")
         if len(question) > 4000:
             raise ValueError("Keep the question under 4000 characters.")
+        if budget == 0:
+            return self._error(409, "You turned the coach off for this attempt (hint limit 0). "
+                                    "Reset as a fresh attempt to pick a new limit.")
         cost = coach.LEVEL_COST[level]
-        used = store.get_entry(uid, cid).get("hint_points_used", 0)
-        if used + cost > coach.HINT_BUDGET:
-            return self._error(409, f"Hint budget used up ({used}/{coach.HINT_BUDGET} points). "
-                                    "That's the limit for this attempt. Reset the code with a timer restart to start a fresh attempt.")
         self._limit(uid, "chats", config.CHATS_PER_HOUR)
-        ws = store.ensure_workspace(uid, cid)
-        open_file = None
-        if b.get("share_file") and b.get("open_path"):
-            target = store.safe_path(ws, b["open_path"])
-            if target.is_file():
-                open_file = {"path": b["open_path"], "content": store.read_text(target)}
-        history = b.get("history") if isinstance(b.get("history"), list) else []
-        history = [m for m in history[-12:] if isinstance(m, dict) and isinstance(m.get("content"), str)]
-        context = coach.build_context(c, store.list_files(ws), store.get_last_run(uid, cid), open_file, level)
-        messages = coach.compose_messages(context, history, question)
-        text = ai.chat(b.get("provider", ""), b.get("api_key", ""), b.get("model", ""),
-                       coach.SYSTEM_PROMPT, messages, b.get("base_url", ""))
-        reply = coach.limit_reply(text)
-        entry = store.update_progress(uid, cid, lambda e: e.update(hint_points_used=e.get("hint_points_used", 0) + cost))
-        return self._send(200, {"reply": reply, "hint_points_used": entry["hint_points_used"],
-                                "hint_budget": coach.HINT_BUDGET})
+
+        # take the points first, in one step, so two quick questions can't both squeeze in
+        def reserve(e):
+            used = e.get("hint_points_used", 0)
+            if used + cost > budget:
+                raise HintBudgetUsed(f"Not enough hint points left ({used}/{budget} used, this hint costs {cost}). "
+                                     "Reset as a fresh attempt to start again with new points.")
+            e["hint_points_used"] = used + cost
+        try:
+            store.update_progress(uid, cid, reserve)
+        except HintBudgetUsed as e:
+            return self._error(409, str(e))
+        try:
+            ws = store.ensure_workspace(uid, cid)
+            open_file = None
+            if b.get("share_file") and b.get("open_path"):
+                target = store.safe_path(ws, b["open_path"])
+                if target.is_file():
+                    open_file = {"path": b["open_path"], "content": store.read_text(target)}
+            history = b.get("history") if isinstance(b.get("history"), list) else []
+            history = [m for m in history[-12:] if isinstance(m, dict) and isinstance(m.get("content"), str)]
+            context = coach.build_context(c, store.list_files(ws), store.get_last_run(uid, cid), open_file, level, mode)
+            messages = coach.compose_messages(context, history, question)
+            text = ai.chat(b.get("provider", ""), b.get("api_key", ""), b.get("model", ""),
+                           coach.system_prompt(mode), messages, b.get("base_url", ""))
+        except Exception:
+            # no reply, no charge
+            store.update_progress(uid, cid, lambda e: e.update(hint_points_used=max(0, e.get("hint_points_used", 0) - cost)))
+            raise
+        reply = coach.limit_reply(text, mode)
+        used = store.get_entry(uid, cid).get("hint_points_used", 0)
+        return self._send(200, {"reply": reply, "hint_points_used": used, "hint_budget": budget, "coach_mode": mode})
 
 
 class Server(ThreadingHTTPServer):
@@ -509,5 +547,6 @@ def serve():
     log(f"RepoPractise hosted is listening on http://{config.HOST}:{config.PORT}")
     log(f"sandbox: {desc}")
     log(f"sign-ups: {'open' if config.ALLOW_SIGNUP else 'closed'}"
-        f"{' (invite code required)' if config.INVITE_CODE else ''}; data in {config.DATA_DIR}")
+        f"{' (invite code required)' if config.INVITE_CODE else ''}; workspaces in {config.DATA_DIR}")
+    log(f"accounts and progress: {db.describe()}")
     return httpd
